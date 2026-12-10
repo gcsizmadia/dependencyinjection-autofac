@@ -5,9 +5,9 @@
   <PropertyGroup>
     <IsPackable>true</IsPackable>
     <PackageId>EgonsoftHU.Extensions.DependencyInjection.Autofac</PackageId>
-    <VersionPrefix>4.0.0</VersionPrefix>
-    <!--
+    <VersionPrefix>10.0.0</VersionPrefix>
     <VersionSuffix>$([System.String]::Format('prerelease-{0:000}-{1:0000}', $([System.DateTime]::Now.DayOfYear), $([System.Math]::Floor($([System.DateTime]::Now.TimeOfDay.TotalMinutes)))))</VersionSuffix>
+    <!--
     -->
     <!--
     <Authors></Authors>
@@ -49,7 +49,10 @@ EgonsoftHU.Extensions.DependencyInjection.DependencyModule</Summary>
     -->
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Autofac.Extensions.DependencyInjection" Version="10.0.0" />
-    <PackageReference Include="EgonsoftHU.Extensions.DependencyInjection.Abstractions" Version="3.0.0" />
+    <PackageReference Include="Autofac.Extensions.DependencyInjection" Version="11.0.3" />
+    <PackageReference Include="EgonsoftHU.Extensions.DependencyInjection.Abstractions" Version="10.0.0" />
+  </ItemGroup>
+  <ItemGroup Condition=" $([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net8.0')) ">
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.16" />
   </ItemGroup>
 </Project>

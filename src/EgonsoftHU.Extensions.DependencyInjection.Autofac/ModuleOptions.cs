@@ -13,6 +13,8 @@ namespace EgonsoftHU.Extensions.DependencyInjection
     /// </summary>
     public class ModuleOptions
     {
+        internal static ModuleOptions Current { get; set; } = new();
+
         /// <summary>
         /// Initializes a new instance of the <see cref="ModuleOptions"/> class.
         /// </summary>

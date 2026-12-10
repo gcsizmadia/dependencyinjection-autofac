@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Reflection;
 
@@ -12,6 +11,7 @@ using Autofac.Core;
 using Autofac.Extensions.DependencyInjection;
 
 using EgonsoftHU.Extensions.Bcl;
+using EgonsoftHU.Extensions.DependencyInjection.Internal;
 
 using Microsoft.Extensions.DependencyInjection;
 
@@ -22,19 +22,11 @@ namespace EgonsoftHU.Extensions.DependencyInjection
     /// <summary>
     /// Registers all other dependency modules that are derived from <see cref="Module"/> type.
     /// </summary>
-    public class DependencyModule : Module
+    public sealed class AutofacAssemblyRegistryModule : Module
     {
-        internal static IAssemblyRegistry? AssemblyRegistryTypedInstance { private get; set; }
+        private static IServiceCollection ExternallyRegisteredServices { get; set; } = new ServiceCollection();
 
-        internal static object? AssemblyRegistryCustomInstance { private get; set; }
-
-        internal static MethodInfo? GetAssembliesMethod { get; set; }
-
-        internal static ModuleOptions ModuleOptions { get; set; } = new();
-
-        internal static ContainerBuilder? ModulesContainerBuilder { get; set; }
-
-        internal static readonly List<Action<ContainerBuilder>> RegisterModuleDependencyInstanceActions =
+        private static List<Action<ContainerBuilder>> RegisterModuleDependencyInstanceActions { get; } =
 #if LANGVERSION12_0_OR_GREATER
             []
 #else
@@ -42,58 +34,46 @@ namespace EgonsoftHU.Extensions.DependencyInjection
 #endif
             ;
 
-        internal static IServiceCollection AlreadyPopulatedServices { get; set; } = new ServiceCollection();
+        internal static void AddServices(IEnumerable<ServiceDescriptor> services)
+        {
+            ExternallyRegisteredServices.AddRange(services);
+        }
+
+        internal static void RegisterModuleDependencyInstanceAction(Action<ContainerBuilder> configurationAction)
+        {
+            RegisterModuleDependencyInstanceActions.Add(configurationAction);
+        }
 
         /// <inheritdoc/>
         protected override void Load(ContainerBuilder builder)
         {
-            if (
-                TryGetAssemblies(
-                    out Assembly[]? assemblies,
-                    () => AssemblyRegistryTypedInstance?.GetAssemblies(),
-                    () => GetAssembliesMethod?.Invoke(AssemblyRegistryCustomInstance, null)
-                )
-            )
-            {
-                RegisterAssemblyModules(builder, assemblies);
-            }
-        }
+            Assembly[] assemblies =
+                AssemblyRegistry
+                    .Current
+                    .GetAssemblies()
+                    .Where(assembly => assembly != ThisAssembly)
+                    .ToArray();
 
-        private bool TryGetAssemblies([NotNullWhen(true)] out Assembly[]? assemblies, params Func<object?>[] assembliesSelectors)
-        {
-            assemblies = null;
-
-            foreach (Func<object?> assembliesSelector in assembliesSelectors)
-            {
-                if (assembliesSelector.Invoke() is IEnumerable<Assembly> selectedAssemblies)
-                {
-                    assemblies = selectedAssemblies.Where(assembly => assembly != ThisAssembly).ToArray();
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        [MemberNotNullWhen(true, nameof(ModulesContainerBuilder))]
-        private static bool ShouldTreatModulesAsServices()
-        {
-            return ModuleOptions.TreatModulesAsServices;
+            RegisterAssemblyModules(builder, assemblies);
         }
 
         private static void RegisterAssemblyModules(ContainerBuilder builder, Assembly[] assemblies)
         {
-            if (!ShouldTreatModulesAsServices())
+            ModuleOptions moduleOptions = ModuleOptions.Current;
+
+            if (!moduleOptions.TreatModulesAsServices)
             {
                 builder.RegisterAssemblyModules(assemblies);
                 return;
             }
 
-            RegisterModuleDependencies();
+            var modulesContainerBuilder = new ContainerBuilder();
 
-            RegisterModules(assemblies);
+            RegisterModuleDependencies(modulesContainerBuilder);
 
-            using IContainer modulesContainer = ModulesContainerBuilder.Build();
+            RegisterModules(modulesContainerBuilder, moduleOptions, assemblies);
+
+            using IContainer modulesContainer = modulesContainerBuilder.Build();
 
             IEnumerable<IModule> modules = modulesContainer.Resolve<IEnumerable<IModule>>();
             IServiceCollection services = modulesContainer.Resolve<IServiceCollection>();
@@ -101,54 +81,49 @@ namespace EgonsoftHU.Extensions.DependencyInjection
             builder.RegisterCallback(
                 componentRegistryBuilder =>
                 {
-                    modules.ToList().ForEach(module => module.Configure(componentRegistryBuilder));
+                    foreach (IModule module in modules)
+                    {
+                        module.Configure(componentRegistryBuilder);
+                    }
 
-                    if (typeof(SharedServiceCollection) == services.GetType())
+                    if (services is SharedServiceCollection)
                     {
                         var servicesAddedByModules = new ServiceCollection();
-                        servicesAddedByModules.AddRange(services.Except(AlreadyPopulatedServices));
+                        servicesAddedByModules.AddRange(services.Except(ExternallyRegisteredServices));
 
                         services = servicesAddedByModules;
                     }
 
-                    new ServiceCollectionDependencyModule(services, ModuleOptions.OnModulesRegistered)
-                        .Configure(componentRegistryBuilder);
+                    new ServiceCollectionDependencyModule(services, moduleOptions.OnModulesRegistered).Configure(componentRegistryBuilder);
                 }
             );
         }
 
-        private static void RegisterModuleDependencies()
+        private static void RegisterModuleDependencies(ContainerBuilder builder)
         {
-            if (!ShouldTreatModulesAsServices())
+            foreach (Action<ContainerBuilder> action in RegisterModuleDependencyInstanceActions)
             {
-                return;
+                action.Invoke(builder);
             }
 
-            RegisterModuleDependencyInstanceActions.ForEach(action => action.Invoke(ModulesContainerBuilder));
-
             var serviceCollection = new SharedServiceCollection();
-            serviceCollection.AddRange(AlreadyPopulatedServices);
+            serviceCollection.AddRange(ExternallyRegisteredServices);
 
-            ModulesContainerBuilder
+            builder
                 .RegisterInstance<IServiceCollection>(serviceCollection)
                 .IfNotRegistered(typeof(IServiceCollection));
         }
 
-        private static void RegisterModules(Assembly[] assemblies)
+        private static void RegisterModules(ContainerBuilder builder, ModuleOptions moduleOptions, Assembly[] assemblies)
         {
-            if (!ShouldTreatModulesAsServices())
-            {
-                return;
-            }
-
             Type[] moduleTypes = GetModuleTypes(assemblies);
 
             foreach (Type moduleType in moduleTypes)
             {
-                switch (ModuleOptions.DependencyInjectionOption)
+                switch (moduleOptions.DependencyInjectionOption)
                 {
                     case ModuleDependencyInjectionOption.PropertyInjection:
-                        ModulesContainerBuilder
+                        builder
                             .RegisterType(moduleType)
                             .As<IModule>()
                             .SingleInstance()
@@ -156,7 +131,7 @@ namespace EgonsoftHU.Extensions.DependencyInjection
                         break;
 
                     case ModuleDependencyInjectionOption.ConstructorInjection:
-                        ModulesContainerBuilder
+                        builder
                             .RegisterType(moduleType)
                             .As<IModule>()
                             .SingleInstance();

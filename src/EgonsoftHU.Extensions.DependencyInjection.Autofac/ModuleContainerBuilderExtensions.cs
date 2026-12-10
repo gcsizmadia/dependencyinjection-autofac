@@ -55,7 +55,7 @@ namespace EgonsoftHU.Extensions.DependencyInjection
             builder.ThrowIfNull();
             setupAction.ThrowIfNull();
 
-            var options = new ModuleOptions(DependencyModule.ModuleOptions);
+            var options = new ModuleOptions(ModuleOptions.Current);
             setupAction.Invoke(options);
 
             bool isCorrectSetup =
@@ -81,12 +81,7 @@ namespace EgonsoftHU.Extensions.DependencyInjection
                 throw ex;
             }
 
-            DependencyModule.ModuleOptions = options;
-
-            if (options.TreatModulesAsServices)
-            {
-                DependencyModule.ModulesContainerBuilder ??= new();
-            }
+            ModuleOptions.Current = options;
 
             return builder;
         }
@@ -109,7 +104,7 @@ namespace EgonsoftHU.Extensions.DependencyInjection
             builder.ThrowIfNull();
             instance.ThrowIfNull();
 
-            bool treatModulesAsServices = DependencyModule.ModuleOptions.TreatModulesAsServices;
+            bool treatModulesAsServices = ModuleOptions.Current.TreatModulesAsServices;
 
             if (!treatModulesAsServices)
             {
@@ -124,7 +119,7 @@ namespace EgonsoftHU.Extensions.DependencyInjection
                 throw ex;
             }
 
-            DependencyModule.RegisterModuleDependencyInstanceActions.Add(
+            AutofacAssemblyRegistryModule.RegisterModuleDependencyInstanceAction(
                 containerBuilder => containerBuilder.RegisterInstance(instance).ExternallyOwned()
             );
 
