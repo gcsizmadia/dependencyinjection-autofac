@@ -257,7 +257,8 @@ public sealed class DependencyModule : Module
 
 This is an example for an ASP.NET Web API 2 project.
 
-In this case no `AutofacServiceProviderFactory` is used. We only use extension methods on `Autofac.ContainerBuilder`.
+In this case no `AutofacServiceProviderFactory` is used.  
+We only use extension methods on `Autofac.ContainerBuilder`.
 
 **WebApiConfig.cs**
 
@@ -344,8 +345,12 @@ namespace Company.Product.FeatureA
                 .RegisterType<SomeService>()
                 .AsSelf()
                 .SingleInstance()
-                .WithParameter(new NamedParameter("environment", AppSettings?["Environment"] ?? "N/A"))
-                .WithParameter(new NamedParameter("someSetting", AppSettings?["SomeService:SomeSetting"] ?? "N/A"));
+                .WithParameter(
+                    new NamedParameter("environment", AppSettings?["Environment"] ?? "N/A")
+                )
+                .WithParameter(
+                    new NamedParameter("someSetting", AppSettings?["SomeService:SomeSetting"] ?? "N/A")
+                );
         }
     }
 }
