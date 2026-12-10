@@ -6,30 +6,10 @@
 
 A dependency module (derived from `Autofac.Module`) that discovers and registers all other dependency modules (derived from `Autofac.Module`).
 
-The dependency modules can also have shared dependencies injected into them, e.g. `IConfiguration`, `IHostEnvironment` and even `IServiceCollection`.
+The dependency modules can have shared dependencies injected into them, e.g. `IConfiguration`, `IHostEnvironment`.
 
-## Table of Contents
-
-* [Introduction](#introduction)
-* [Releases](#releases)
-* [Autofac version](#autofac-version)
-* [Summary](#summary)
-* [Assembly registry](#assembly-registry)
-  + [Option #1 - Use the default assembly registry](#option-1---use-the-default-assembly-registry)
-  + [Option #2 - Use the pre-initialized default assembly registry](#option-2---use-the-pre-initialized-default-assembly-registry)
-  + [Option #3 - Use your custom assembly registry (interface + parameterless ctor)](#option-3---use-your-custom-assembly-registry-interface--parameterless-ctor)
-  + [Option #4 - Use your custom assembly registry (interface only)](#option-4---use-your-custom-assembly-registry-interface-only)
-  + [Option #5 - Use your custom assembly registry (it will be used through reflection)](#option-5---use-your-custom-assembly-registry-it-will-be-used-through-reflection)
-* [`AutofacServiceProviderFactoryDecorator`](#autofacserviceproviderfactorydecorator)
-* [`ContainerBuilder` extension methods](#containerbuilder-extension-methods)
-  + [Configuring an assembly registry](#configuring-an-assembly-registry)
-  + [DI for the dependency modules](#di-for-the-dependency-modules)
-* [Examples](#examples)
-  + [Example for MAUI](#example-for-maui)
-  + [Example for .NET 6+](#example-for-net-6)
-  + [Example for .NET Framework 4.7.2+](#example-for-net-framework-472)
-  + [Example without `AutofacServiceProviderFactoryDecorator`](#example-without-autofacserviceproviderfactorydecorator)
-  + [Additional examples](#additional-examples)
+This package also makes it possible to use `IServiceCollection` extension methods inside an Autofac module
+since it captures the `IServiceCollection` instance from the host builder and shares it with all the Autofac modules.
 
 ## Introduction
 
@@ -40,33 +20,143 @@ The motivations behind this project are:
 
 ## Releases
 
-You can download the package from [nuget.org](https://www.nuget.org/).
-- [EgonsoftHU.Extensions.DependencyInjection.Autofac](https://www.nuget.org/packages/EgonsoftHU.Extensions.DependencyInjection.Autofac)
+You can download the package from **nuget.org**: [EgonsoftHU.Extensions.DependencyInjection.Autofac](https://www.nuget.org/packages/EgonsoftHU.Extensions.DependencyInjection.Autofac)
 
-You can find the release notes [here](https://github.com/gcsizmadia/EgonsoftHU.Extensions.DependencyInjection.Autofac/releases).
+You can find the release notes [here](https://github.com/gcsizmadia/dependencyinjection-autofac/releases).
 
-## Autofac version
+[Releases](RELEASES.md) under active support or development:
 
-|EgonsoftHU.Extensions.DependencyInjection.Autofac|1.0.0 - 2.0.0|3.0.0|4.0.0|
-|:-|:-:|:-:|:-:|
-|Autofac.Extensions.DependencyInjection<br/>*dependency type:*|-|8.0.0<br/>*direct / top-level*|10.0.0<br/>*direct / top-level*|
-|Autofac<br/>*dependency type:*|4.9.4<br/>*direct / top-level*|6.4.0<br/>*indirect / transitive*|8.1.0<br/>*indirect / transitive*|
-|Target frameworks|`netstandard2.0`<br/>`netstandard2.1`<br/>`net461`<br/>`netcoreapp3.1`<br/>`net6.0`|`netstandard2.0`<br/>`netstandard2.1`<br/>`net472`<br/>`netcoreapp3.1`<br/>`net6.0`|`netstandard2.0`<br/>`netstandard2.1`<br/>`net472`<br/>`net6.0`<br/>`net8.0`|
-
-**Note:** .NET Framework target version changed because `Autofac.WebApi2` that can be used with `Autofac` 6+ is targeted only to .NET Framework 4.7.2.
+|Version|Release Date|Latest Patch Version|End of Support|Targets|
+|-|-|-|-|-|
+|10.0|2026-12-10|10.0.0|2028-11-14|`net8.0`, `net9.0`, `net10.0`<br/>`net472`<br/>`netstandard2.0`, `netstandard2.1`|
 
 ## Summary
 
-This solution uses an assembly registry,  a decorator class for `AutofacServiceProviderFactory` and an `Autofac` module.
+This solution uses the following things:
+- an assembly registry
+- a builder and a decorator for `AutofacServiceProviderFactory`
+- an `Autofac` module
+
+## Assembly Registry
 
 The assembly registry contains all the relevant assemblies that may have a dependency module.
 
-The decorator class (`EgonsoftHU.Extensions.DependencyInjection.AutofacServiceProviderFactoryDecorator`)
-- captures the existing `IServiceCollection` instance  
-  when the `IServiceProviderFactory<ContainerBuilder>.CreateBuilder(IServiceCollection)` method is called and
-- shares a copy of it to the `Autofac` module below.
+It comes from the `EgonsoftHU.Extensions.DependencyInjection.Abstractions` nuget package.
 
-The `Autofac` module (`EgonsoftHU.Extensions.DependencyInjection.DependencyModule`)
+This package will use `AssemblyRegistry.Current` (from `EgonsoftHU.Extensions.DependencyInjection` namespace)
+to access the initialized assembly registry.
+
+See its own [README.md](https://github.com/gcsizmadia/dependencyinjection/blob/main/README.md) file on how to initialize the assembly registry.
+
+## Decorator
+
+There is an internal `AutofacServiceProviderFactoryDecorator` type:
+- it is an implementation of `IServiceProviderFactory<Autofac.ContainerBuilder>` interface
+- it is a decorator for `Autofac.Extensions.DependencyInjection.AutofacServiceProviderFactory`
+- captures the `IServiceCollection` instance passed to the `IServiceProviderFactory<Autofac.ContainerBuilder>.CreateBuilder(IServiceCollection)` method
+
+The captured `IServiceCollection` instance is passed to the Autofac module below.
+
+## Builder
+
+With the public `AutofacServiceProviderFactoryBuilder` type you can
+- configure actions on the `Autofac.ContainerBuilder`
+- register a module dependency instance
+- configure how the module dependencies are injected into the modules (ctor or property)
+  - by default, `TreatModulesAsServices()` method is used that sets property injection mode
+  - you may use `ConfigureModuleOptions()` method where you can configure the `ModuleOptions` properties:
+    - `TreatModulesAsServices`: `false` / `true`
+    - `DependencyInjectionOption`: `NoInjection` / `PropertyInjection` or `ConstructorInjection`
+
+It has 2 build methods: `Build()` and `BuildFactoryDelegate()`
+
+#### `BuildFactoryDelegate()` method
+
+This method can be used with an `IHostBuilder` in the following method:
+
+`IHostBuilder.UseServiceProviderFactory<Autofac.ContainerBuilder>(Func<HostBuilderContext, IServiceProviderFactory<Autofac.ContainerBuilder>>)`
+
+This delegate will automatically capture `HostBuilderContext.Configuration` and `HostBuilderContext.HostingEnvironment` and
+registers them as module dependencies.
+
+Example:
+
+```csharp
+using EgonsoftHU.Extensions.DependencyInjection;
+
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
+
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+
+// Use default assembly registry without logging.
+AssemblyRegistry.UseDefault(nameof(Company));
+
+builder.Host.UseServiceProviderFactory(
+    AutofacServiceProviderFactoryBuilder.CreateDefault().BuildFactoryDelegate()
+);
+```
+
+#### `Build()` method
+
+If you have an `IHostApplicationBuilder` instead of `IHostBuilder` then you can use this method in the following method:
+
+`IHostApplicationBuilder.ConfigureContainer<Autofac.ContainerBuilder>(IServiceProviderFactory<Autofac.ContainerBuilder>, Action<Autofac.ContainerBuilder>?)`
+
+In this case you need to register the `IConfiguration` and `IHostEnvironment` instances manually.
+
+Example #1 (Console app):
+
+```csharp
+using EgonsoftHU.Extensions.DependencyInjection;
+
+using Microsoft.Extensions.Hosting;
+
+HostApplicationBuilder builder = Host.CreateApplicationBuilder(args);
+
+// Use default assembly registry without logging.
+AssemblyRegistry.UseDefault(nameof(Company));
+
+builder.ConfigureContainer(
+    AutofacServiceProviderFactoryBuilder
+        .CreateDefault()
+        .WithConfiguration(builder.Configuration)
+        .WithHostEnvironment(builder.Environment)
+        .Build()
+);
+```
+
+Example #1 (MAUI app):
+
+```csharp
+using EgonsoftHU.Extensions.DependencyInjection;
+
+using Microsoft.Maui.Hosting;
+
+MauiAppBuilder builder = MauiApp.CreateBuilder();
+
+// Use default assembly registry without logging.
+AssemblyRegistry.UseDefault(nameof(Company));
+
+builder.ConfigureContainer(
+    AutofacServiceProviderFactoryBuilder
+        .CreateDefault()
+        .WithConfiguration(builder.Configuration)
+        .WithHostEnvironment(builder.Environment)
+        .Build()
+);
+```
+
+**Please note:**  
+`MauiAppBuilder.Environment` may not really be useful. It contains an instance of the `MauiHostEnvironment` type that
+implements `IHostEnvironment` in such a way that the `EnvironmentName` property cannot be set, and always returns the value `"Production"`.
+
+## Autofac module
+
+This package contains an Autofac module that discovers and registers all other Autofac dependency modules:  
+`EgonsoftHU.Extensions.DependencyInjection.AutofacAssemblyRegistryModule`
+
+This `Autofac` module:
 1. checks all the assemblies in the assembly registry for types derived from `Autofac.Module` type
 1. into a temporary `ContainerBuilder` instance
    - registers them, hence you will be able to inject dependencies into your dependency modules, e.g. `IConfiguration`
@@ -79,146 +169,14 @@ The `Autofac` module (`EgonsoftHU.Extensions.DependencyInjection.DependencyModul
 1. finally, the service registrations that are newly added to the shared `IServiceCollection` instance
    are populated into the actual `ContainerBuilder` instance.
 
-**Note:** Step 2 - 4 will happen only if you use `ContainerBuilder.TreatModulesAsServices()` extension method directly
-or indirectly by using `AutofacServiceProviderFactoryDecorator.CreateDefault()` method overloads.
-
-## Assembly registry
-
-There is a default implementation you can use.
-
-The default implementation:
-- requires your assembly file name prefixes (can be more than one), e.g. `YourPrefix`, `YourOtherPrefix`
-- will search for assembly files with the following pattern: `YourPrefix.*.dll`, `YourOtherPrefix.*.dll`
-
-**Note:** `EgonsoftHU` prefix is always added, hence all referenced `EgonsoftHU.*.dll` files will also be loaded.
-
-You can provide your own implementation. The required steps to implement:
-- **Initialization (ensure all relevant assemblies are loaded into the `AppDomain`)**  
-  *either* using the parameterless ctor  
-  *or* any other way that happens before configuring your implementation as the assembly registry
-- **Getting all assemblies**  
-  *either* implement this interface: `EgonsoftHU.Extensions.DependencyInjection.IAssemblyRegistry`  
-  *or* provide a public parameterless instance method that can be called using reflection.  
-     e.g. `public IEnumerable<Assembly> GetAssemblies()`  
-     **Note:**
-     The method name must be `GetAssemblies`.
-     The return type can be any type that can be assigned to a variable of the `IEnumerable<Assembly>` type.
-
-To configure the assembly registry, use one of the `ContainerBuilder` extension methods below.
-
-### Option #1 - Use the default assembly registry
-
-```csharp
-/*
- * Use the default assembly registry.
- * Provide your assembly file name prefixes.
- */
-
-builder.UseDefaultAssemblyRegistry(nameof(YourPrefix));
-```
-
-### Option #2 - Use the pre-initialized default assembly registry
-
-```csharp
-/*
- * Use the default assembly registry.
- * Provide your assembly file name prefixes.
- */
-
-DefaultAssemblyRegistry.Initialize(nameof(YourPrefix));
-
-builder.UseAssemblyRegistry(DefaultAssemblyRegistry.Current);
-```
-
-### Option #3 - Use your custom assembly registry (interface + parameterless ctor)
-
-```csharp
-/*
- * The custom assembly registry must:
- * - implement this interface: EgonsoftHU.Extensions.DependencyInjection.IAssemblyRegistry
- * - have a parameterless ctor that initializes the instance
- */
-builder.UseAssemblyRegistry<YourCustomAssemblyRegistry>();
-```
-
-### Option #4 - Use your custom assembly registry (interface only)
-
-```csharp
-/*
- * The custom assembly registry must:
- * - implement this interface: EgonsoftHU.Extensions.DependencyInjection.IAssemblyRegistry
- */
-IAssemblyRegistry assemblyRegistry = /* get an initialized instance of YourCustomAssemblyRegistry */
-builder.UseAssemblyRegistry(assemblyRegistry);
-```
-
-### Option #5 - Use your custom assembly registry (it will be used through reflection)
-
-```csharp
-/*
- * The custom assembly registry must provide a public parameterless instance method:
- * - Name: GetAssemblies
- * - Return type: assignable to IEnumerable<Assembly>
- */
-object assemblyRegistry = /* get an initialized instance of YourCustomAssemblyRegistry */
-builder.UseAssemblyRegistry(assemblyRegistry);
-```
-
-## `AutofacServiceProviderFactoryDecorator`
-
-This decorator class has static factory methods (`.CreateDefault()` overloads) so that the default usage will be very simple.
-
-You can specify one or more assembly file name prefixes and zero or more dependencies (up to 4) to inject into the dependency modules.
-
-**Example configuration with 1 prefix and 2 dependencies:**
-
-```csharp
-using EgonsoftHU.Extensions.DependencyInjection;
-
-// Call the IHostBuilder.UseServiceProviderFactory() method.
-
-builder.Host.UseServiceProviderFactory(
-    hostBuilderContext => AutofacServiceProviderFactoryDecorator.CreateDefault(
-        nameof(YourPrefix),
-        hostBuilderContext.Configuration,
-        hostBuilderContext.HostingEnvironment
-    )
-);
-```
-
-The functionally equivalent version:
-
-```csharp
-using EgonsoftHU.Extensions.DependencyInjection;
-
-// Call the IHostBuilder.UseServiceProviderFactory() method.
-
-builder.Host.UseServiceProviderFactory(
-    hostBuilderContext =>
-        new AutofacServiceProviderFactoryDecorator(
-            containerBuilder =>
-                containerBuilder
-                    .UseDefaultAssemblyRegistry(nameof(YourPrefix))
-                    .TreatModulesAsServices()
-                    .RegisterModuleDependencyInstance(hostBuilderContext.Configuration)
-                    .RegisterModuleDependencyInstance(hostBuilderContext.HostingEnvironment)
-                    .RegisterModule<DependencyModule>()
-        )
-);
-```
+**Note:** Step 2 - 4 will happen only if you use one of the following methods:
+- `ContainerBuilder.TreatModulesAsServices()` extension method or
+- `ContainerBuilder.ConfigureModuleOptions()` extension method that configures `TreatModulesAsServices` and `DependencyInjectionOption` or
+- `AutofacServiceProviderFactoryBuilder.CreateDefault()` method.
 
 ## `ContainerBuilder` extension methods
 
 The following extension methods are available.
-
-### Configuring an assembly registry
-
-- `UseDefaultAssemblyRegistry(params string[] assemblyFileNamePrefixes)`  
-- `UseRegistryAssembly<TAssemblyRegistry>() where TAssemblyRegistry : IAssemblyRegistry, new()`
-- `UseRegistryAssembly(IAssemblyRegistry assemblyRegistry)`
-- `UseRegistryAssembly(object assemblyRegistry)`
-
-### DI for the dependency modules
 
 - `ConfigureModuleOptions(Action<ModuleOptions> setupAction)`  
   The following options can be configured:  
@@ -245,75 +203,17 @@ The following extension methods are available.
 
 ## Examples
 
-### Example for MAUI
+### Example for .NET 8+
 
-This is an example for a .NET 8 MAUI project.
+This is an example Autofac module that uses property injection for its dependencies.
 
-**MauiProgram.cs**
+All `required` properties are automatically resolved at the time of object construction,
+and are generally treated in much the same way as mandatory constructor arguments.
 
-```csharp
-public static class MauiProgram
-{
-    public static MauiApp CreateMauiApp()
-    {
-        MauiAppBuilder builder = MauiApp.CreateBuilder();
+`public required ... { private get; init; }` provides access and visibility that are similar to constructors:
+the property is only settable at construction and not publicly visible to other classes.
 
-        builder.ConfigureContainer(
-            AutofacServiceProviderFactoryDecorator.CreateDefault(
-                nameof(YourPrefix),
-                // Here a cast is needed since the type of the Configuration property is
-                // Microsoft.Extensions.Configuration.ConfigurationManager
-                (IConfiguration)builder.Configuration
-            )
-        );
-
-        // Alternatively, you can specify the type parameter.
-        builder.ConfigureContainer(
-            AutofacServiceProviderFactoryDecorator.CreateDefault<IConfiguration>(
-                nameof(YourPrefix),
-                builder.Configuration
-            )
-        );
-
-        // rest is omitted for clarity
-    }
-}
-```
-
-### Example for .NET 6+
-
-This is an example for an ASP.NET Core Web API project.
-
-**Program.cs**
-
-```csharp
-using EgonsoftHU.Extensions.DependencyInjection;
-
-WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
-
-builder.Host.UseServiceProviderFactory(
-    hostBuilderContext => AutofacServiceProviderFactoryDecorator.CreateDefault(
-        nameof(YourPrefix),
-        hostBuilderContext.Configuration,
-        hostBuilderContext.HostingEnvironment
-    )
-);
-
-// rest is omitted for clarity
-```
-
-**CustomService.cs** (in an assembly the file name of which matches the `YourPrefix.*.dll` pattern)
-
-```csharp
-public class CustomService : ICustomService
-{
-    public CustomService(IOptions<MyCustomOptions> options, string environmentName)
-    {
-    }
-}
-```
-
-**DependencyModule.cs** (in the same assembly in which `CustomService` is defined)
+**DependencyModule.cs**
 
 ```csharp
 using Autofac;
@@ -324,9 +224,9 @@ using Microsoft.Extensions.Hosting;
 
 public sealed class DependencyModule : Module
 {
-    public required IConfiguration Configuration { get; set; }
-    public required IHostEnvironment HostEnvironment { get; set; }
-    public required IServiceCollection Services { get; set; }
+    public required IConfiguration Configuration { private get; init; }
+    public required IHostEnvironment HostEnvironment { private get; init; }
+    public required IServiceCollection Services { private get; init; }
 
     protected override void Load(ContainerBuilder builder)
     {
@@ -349,19 +249,30 @@ public sealed class DependencyModule : Module
 
 This is an example for an ASP.NET Web API 2 project.
 
+In this case no `AutofacServiceProviderFactory` is used. We only use extension methods on `Autofac.ContainerBuilder`.
+
 **WebApiConfig.cs**
 
 ```csharp
 using System.Web.Http;
 
-namespace YourCompany.YourProduct.WebApi
+namespace Company.Product.NetFx.WebApi
 {
     public static partial class WebApiConfig
     {
-        public static void Register(HttpConfiguration httpConfiguration)
+        public static void Register(HttpConfiguration config)
         {
-            httpConfiguration.ConfigureAutofac();
-            // rest is omitted for clarity
+            // Web API configuration and services
+            config.ConfigureAutofac();
+
+            // Web API routes
+            config.MapHttpAttributeRoutes();
+
+            config.Routes.MapHttpRoute(
+                name: "DefaultApi",
+                routeTemplate: "api/{controller}/{id}",
+                defaults: new { id = RouteParameter.Optional }
+            );
         }
     }
 }
@@ -379,22 +290,23 @@ using Autofac.Integration.WebApi;
 
 using EgonsoftHU.Extensions.DependencyInjection;
 
-namespace YourCompany.YourProduct.WebApi
+namespace Company.Product.NetFx.WebApi
 {
-    public static partial class WebApiConfig
+    public partial class WebApiConfig
     {
-        public static void ConfigureAutofac(HttpConfiguration httpConfiguration)
+        public static void ConfigureAutofac(this HttpConfiguration config)
         {
+            AssemblyRegistry.UseDefault(nameof(Company));
+
             var builder = new ContainerBuilder();
 
             builder
-                .UseDefaultAssemblyRegistry(nameof(YourCompany))
                 .TreatModulesAsServices()
                 .RegisterModuleDependencyInstance(ConfigurationManager.AppSettings)
-                .RegisterModule<DependencyModule>();
+                .RegisterModule<AutofacAssemblyRegistryModule>();
 
             builder.RegisterApiControllers(Assembly.GetExecutingAssembly());
-            builder.RegisterWebApiFilterProvider(httpConfiguration);
+            builder.RegisterWebApiFilterProvider(config);
 
             IContainer container = builder.Build();
 
@@ -404,102 +316,39 @@ namespace YourCompany.YourProduct.WebApi
 }
 ```
 
-**CustomService.cs** (in an assembly the file name of which matches the `YourPrefix.*.dll` pattern)
-
-```csharp
-namespace YourCompany.YourProduct.WebApi
-{
-    public class CustomService : ICustomService
-    {
-        public CustomService(string environmentName)
-        {
-        }
-    }
-}
-```
-
-**DependencyModule.cs** (in the same assembly in which `CustomService` is defined)
+**DependencyModule.cs**
 
 ```csharp
 using System.Collections.Specialized;
 
 using Autofac;
 
-namespace YourCompany.YourProduct.WebApi
+namespace Company.Product.FeatureA
 {
-    public class DependencyModule : Module
+    public sealed class DependencyModule : Module
     {
         public NameValueCollection AppSettings { get; set; }
 
         protected override void Load(ContainerBuilder builder)
         {
             builder
-                .RegisterType<CustomService>()
-                .As<ICustomService>()
-                .InstancePerLifetimeScope()
-                .WithParameter(new NamedParameter("environmentName", AppSettings?["EnvironmentName"] ?? "N/A"));
+                .RegisterType<SomeService>()
+                .AsSelf()
+                .SingleInstance()
+                .WithParameter(new NamedParameter("environment", AppSettings?["Environment"] ?? "N/A"))
+                .WithParameter(new NamedParameter("someSetting", AppSettings?["SomeService:SomeSetting"] ?? "N/A"));
         }
     }
 }
-```
-
-### Example without `AutofacServiceProviderFactoryDecorator`
-
-The `AutofacServiceProviderFactoryDecorator` is introduced in the `4.0.0` version of this package.
-
-The example below is for the earlier package versions.  
-Without the decorator you need to handle service registration override issues.
-
-**Program.cs**
-
-```csharp
-WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
-
-builder
-    .Host
-    // UseSerilog()
-    // registers Serilog.Extensions.Logging.SerilogLoggerFactory
-    // as Microsoft.Extensions.Logging.ILoggerFactory
-    .UseSerilog()
-    .UseServiceProviderFactory(new AutofacServiceProviderFactory())
-    .ConfigureContainer<ContainerBuilder>(
-        (hostBuilderContext, containerBuilder) =>
-        {
-            // This instance will be injected into all the dependency modules.
-            // 
-            // Since it does not contain the registration of SerilogLoggerFactory,
-            // if IServiceCollection.AddLogging() extension method is called directly or indirectly
-            // in the dependency modules then it will
-            // register Microsoft.Extensions.Logging.LoggerFactory
-            // as Microsoft.Extensions.Logging.ILoggerFactory.
-            IServiceCollection services = new ServiceCollection();
-
-            containerBuilder
-                .UseDefaultAssemblyRegistry(nameof(Company))
-                .TreatModulesAsServices()
-                // To avoid overriding ILoggerFactory registration made by UseSerilog()
-                // we remove all ILoggerFactory service registration
-                // from our manually created IServiceCollection instance
-                // before it is populated into the ContainerBuilder.
-                .ConfigureModuleOptions(
-                    options =>
-                        options.OnModulesRegistered = _ => services.RemoveAll<ILoggerFactory>()
-                )
-                .RegisterModuleDependencyInstance(services)
-                .RegisterModuleDependencyInstance(hostBuilderContext.Configuration)
-                .RegisterModuleDependencyInstance(hostBuilderContext.HostingEnvironment)
-                .RegisterModule<DependencyModule>();
-        }
-    );
 ```
 
 ### Additional examples
 
 You can find some example projects in the solutions below:
 
-- [Company.Product.sln (.NET Framework 4.7.2)](examples/NetFramework/Company.Product.sln)
-  - `ASP.NET Web API 2`
-- [Company.Product.sln (.NET 6 / .NET 8)](examples/NetCore/Company.Product.sln)
-  - `ASP.NET Core Web API` (.NET 6) with `Microsoft.Extensions.Logging`
-  - `ASP.NET Core Web API` (.NET 8) with `Serilog`
-  - `MAUI` (.NET 8)
+- [`Company.Product.Net472.slnx` (.NET Framework 4.7.2)](examples/net472/Company.Product.Net472.slnx)
+  - `Company.Product.NetFx.WebApi` (ASP.NET Web API 2)
+- [`Company.Product.Net10.slnx` (.NET 10)](examples/net10.0/Company.Product.Net10.slnx)
+  - `Company.Product.Net10.ConsoleApp` (Console)
+  - `Company.Product.Net10.WebApi` (ASP.NET Core Web API)
+  - `Company.Product.Net10.MauiClient` (MAUI)
