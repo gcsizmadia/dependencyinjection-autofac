@@ -1,0 +1,14 @@
+﻿<ContentPage
+  xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+  x:Class="Company.Product.Net10.MauiClient.DependencyInjectionTestPage"
+  Title="Dependency Injection Test">
+  <WebView
+    x:Name="AppInfo"
+    HorizontalOptions="Fill"
+    VerticalOptions="Fill"
+    Margin="10"
+    IsEnabled="False"
+    BackgroundColor="LightSlateGray"
+    />
+</ContentPage>

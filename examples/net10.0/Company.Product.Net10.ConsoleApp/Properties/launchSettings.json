@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "Company.Product.Net10.ConsoleApp": {
+      "commandName": "Project",
+      "environmentVariables": {
+        "DOTNET_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}

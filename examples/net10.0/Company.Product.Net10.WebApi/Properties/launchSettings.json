@@ -1,0 +1,13 @@
+{
+  "profiles": {
+    "Company.Product.Net10.WebApi": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "launchUrl": "api/tests",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      },
+      "applicationUrl": "https://localhost:60123;http://localhost:60124"
+    }
+  }
+}

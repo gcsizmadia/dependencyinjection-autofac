@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Company.Product.FeatureA/Company.Product.FeatureA.csproj" Id="04355b24-5935-4e85-bdfe-e2faa8fa116f" />
+  <Project Path="Company.Product.NetFx.WebApi/Company.Product.NetFx.WebApi.csproj" Id="af64252a-a483-491a-97ed-faa49533f4f5" />
+</Solution>

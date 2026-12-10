@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="Company.Product.FeatureA/Company.Product.FeatureA.csproj" Id="ee4b04f2-fc0a-4463-8bd5-b1f819a83f18" />
+  <Project Path="Company.Product.Net10.ConsoleApp/Company.Product.Net10.ConsoleApp.csproj" Id="162bef4b-dc69-4ef8-86e9-edaedf3d3dad" />
+  <Project Path="Company.Product.Net10.MauiClient/Company.Product.Net10.MauiClient.csproj" Id="b7bf27bc-7fed-4872-8ce3-75a04eb5605d">
+    <Deploy Solution="Debug|*" />
+  </Project>
+  <Project Path="Company.Product.Net10.WebApi/Company.Product.Net10.WebApi.csproj" Id="9c6097e8-a938-4609-adcb-76964aa9f8fe" />
+</Solution>
