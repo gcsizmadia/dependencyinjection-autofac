@@ -51,31 +51,31 @@ See its own [README.md](https://github.com/gcsizmadia/dependencyinjection/blob/m
 ## Decorator
 
 There is an internal `AutofacServiceProviderFactoryDecorator` type:
-- it is an implementation of `IServiceProviderFactory<Autofac.ContainerBuilder>` interface
+- it is an implementation of `IServiceProviderFactory<ContainerBuilder>` interface
 - it is a decorator for `Autofac.Extensions.DependencyInjection.AutofacServiceProviderFactory`
-- captures the `IServiceCollection` instance passed to the `IServiceProviderFactory<Autofac.ContainerBuilder>.CreateBuilder(IServiceCollection)` method
+- captures the `IServiceCollection` instance passed to the `IServiceProviderFactory<ContainerBuilder>.CreateBuilder(IServiceCollection)` method
 
 The captured `IServiceCollection` instance is passed to the Autofac module below.
 
 ## Builder
 
 With the public `AutofacServiceProviderFactoryBuilder` type you can
-- configure actions on the `Autofac.ContainerBuilder`
+- configure actions on the `ContainerBuilder`
 - register a module dependency instance
 - configure how the module dependencies are injected into the modules (ctor or property)
-  - see `Autofac.ContainerBuilder` extension methods below
+  - see `ContainerBuilder` extension methods below
 
 It has 2 build methods:
-- `Build()`
 - `BuildFactoryDelegate()`
+- `Build()`
 
 ### `BuildFactoryDelegate()` method
 
 This method can be used with an `IHostBuilder` in the following method:
 
 ```csharp
-IHostBuilder.UseServiceProviderFactory<Autofac.ContainerBuilder>(
-    Func<HostBuilderContext, IServiceProviderFactory<Autofac.ContainerBuilder>>
+IHostBuilder.UseServiceProviderFactory<ContainerBuilder>(
+    Func<HostBuilderContext, IServiceProviderFactory<ContainerBuilder>>
 )
 ```
 
@@ -105,9 +105,9 @@ builder.Host.UseServiceProviderFactory(
 If you have an `IHostApplicationBuilder` instead of `IHostBuilder` then you can use this method in the following method:
 
 ```csharp
-IHostApplicationBuilder.ConfigureContainer<Autofac.ContainerBuilder>(
-    IServiceProviderFactory<Autofac.ContainerBuilder>,
-    Action<Autofac.ContainerBuilder>?
+IHostApplicationBuilder.ConfigureContainer<ContainerBuilder>(
+    IServiceProviderFactory<ContainerBuilder>,
+    Action<ContainerBuilder>?
 )
 ```
 
@@ -155,8 +155,7 @@ builder.ConfigureContainer(
 );
 ```
 
-**Please note:**  
-`MauiAppBuilder.Environment` may not really be useful. It contains an instance of the `MauiHostEnvironment` type that
+**Note:** `MauiAppBuilder.Environment` may not really be useful. It contains an instance of the `MauiHostEnvironment` type that
 implements `IHostEnvironment` in such a way that the `EnvironmentName` property cannot be set, and always returns the value `"Production"`.
 
 ## Autofac module
@@ -179,7 +178,8 @@ This `Autofac` module:
 
 **Note:** Step 2 - 4 will happen only if you use one of the following methods:
 - `ContainerBuilder.TreatModulesAsServices()` extension method or
-- `ContainerBuilder.ConfigureModuleOptions()` extension method that configures `TreatModulesAsServices` and `DependencyInjectionOption` or
+- `ContainerBuilder.ConfigureModuleOptions()` extension method that  
+  configures `TreatModulesAsServices` and `DependencyInjectionOption` or
 - `AutofacServiceProviderFactoryBuilder.CreateDefault()` method.
 
 ## `ContainerBuilder` extension methods
@@ -346,10 +346,16 @@ namespace Company.Product.FeatureA
                 .AsSelf()
                 .SingleInstance()
                 .WithParameter(
-                    new NamedParameter("environment", AppSettings?["Environment"] ?? "N/A")
+                    new NamedParameter(
+                        "environment",
+                        AppSettings?["Environment"] ?? "N/A"
+                    )
                 )
                 .WithParameter(
-                    new NamedParameter("someSetting", AppSettings?["SomeService:SomeSetting"] ?? "N/A")
+                    new NamedParameter(
+                        "someSetting",
+                        AppSettings?["SomeService:SomeSetting"] ?? "N/A"
+                    )
                 );
         }
     }
