@@ -63,23 +63,26 @@ With the public `AutofacServiceProviderFactoryBuilder` type you can
 - configure actions on the `Autofac.ContainerBuilder`
 - register a module dependency instance
 - configure how the module dependencies are injected into the modules (ctor or property)
-  - by default, `TreatModulesAsServices()` method is used that sets property injection mode
-  - you may use `ConfigureModuleOptions()` method where you can configure the `ModuleOptions` properties:
-    - `TreatModulesAsServices`: `false` / `true`
-    - `DependencyInjectionOption`: `NoInjection` / `PropertyInjection` or `ConstructorInjection`
+  - see `Autofac.ContainerBuilder` extension methods below
 
-It has 2 build methods: `Build()` and `BuildFactoryDelegate()`
+It has 2 build methods:
+- `Build()`
+- `BuildFactoryDelegate()`
 
-#### `BuildFactoryDelegate()` method
+### `BuildFactoryDelegate()` method
 
 This method can be used with an `IHostBuilder` in the following method:
 
-`IHostBuilder.UseServiceProviderFactory<Autofac.ContainerBuilder>(Func<HostBuilderContext, IServiceProviderFactory<Autofac.ContainerBuilder>>)`
+```csharp
+IHostBuilder.UseServiceProviderFactory<Autofac.ContainerBuilder>(
+    Func<HostBuilderContext, IServiceProviderFactory<Autofac.ContainerBuilder>>
+)
+```
 
 This delegate will automatically capture `HostBuilderContext.Configuration` and `HostBuilderContext.HostingEnvironment` and
 registers them as module dependencies.
 
-Example:
+**Example:**
 
 ```csharp
 using EgonsoftHU.Extensions.DependencyInjection;
@@ -97,15 +100,20 @@ builder.Host.UseServiceProviderFactory(
 );
 ```
 
-#### `Build()` method
+### `Build()` method
 
 If you have an `IHostApplicationBuilder` instead of `IHostBuilder` then you can use this method in the following method:
 
-`IHostApplicationBuilder.ConfigureContainer<Autofac.ContainerBuilder>(IServiceProviderFactory<Autofac.ContainerBuilder>, Action<Autofac.ContainerBuilder>?)`
+```csharp
+IHostApplicationBuilder.ConfigureContainer<Autofac.ContainerBuilder>(
+    IServiceProviderFactory<Autofac.ContainerBuilder>,
+    Action<Autofac.ContainerBuilder>?
+)
+```
 
 In this case you need to register the `IConfiguration` and `IHostEnvironment` instances manually.
 
-Example #1 (Console app):
+**Example #1 (Console app):**
 
 ```csharp
 using EgonsoftHU.Extensions.DependencyInjection;
@@ -126,7 +134,7 @@ builder.ConfigureContainer(
 );
 ```
 
-Example #1 (MAUI app):
+**Example #1 (MAUI app):**
 
 ```csharp
 using EgonsoftHU.Extensions.DependencyInjection;
@@ -310,7 +318,8 @@ namespace Company.Product.NetFx.WebApi
 
             IContainer container = builder.Build();
 
-            GlobalConfiguration.Configuration.DependencyResolver = new AutofacWebApiDependencyResolver(container);
+            GlobalConfiguration.Configuration.DependencyResolver =
+                new AutofacWebApiDependencyResolver(container);
         }
     }
 }
